@@ -78,7 +78,9 @@ def buzon_inteligente_tick(buzonTimer: func.TimerRequest) -> None:
 
 
 @app.timer_trigger(
-    schedule="0 17 * * * *",   # cada hora, al minuto 17 (lejos de los ticks de 5 min)
+    # cada 15 minutos (min 8, 23, 38, 53; seg 15): lejos de los ticks de 5 min y del buzón.
+    # El backend solo recarga la base si el archivo cambió.
+    schedule="15 8-59/15 * * * *",
     arg_name="buzonBasesTimer",
     run_on_startup=False,
     use_monitor=True,
