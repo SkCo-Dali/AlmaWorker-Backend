@@ -1,8 +1,11 @@
 # Deploy del worker a Azure Functions (patrón alma-backend: rama -> Environment).
 #   develop -> Development -> skcoAlmaWorkerDev
 #   main    -> Production  -> skcoAlmaWorkerPrd
-# Secrets por environment: AZURE_FUNCTIONAPP_PUBLISH_PROFILE
-# Vars por environment:    AZURE_FUNCTIONAPP_NAME
+# Vars por environment: AZURE_FUNCTIONAPP_NAME, AZURE_CLIENT_ID, AZURE_TENANT_ID,
+#                       AZURE_SUBSCRIPTION_ID
+# Se autentica con OIDC (credencial federada de Entra), no con el perfil de
+# publicación: así se pueden deshabilitar el usuario y la clave básicos de Kudu y FTP.
+# La configuración de Azure está en alma-backend/docs/despliegue-oidc.md.
 
 name: Deploy Azure Function App
 
@@ -10,6 +13,10 @@ on:
   push:
     branches: [develop, main]
   workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   deploy:
@@ -26,11 +33,21 @@ jobs:
         run: |
           pip install --target=".python_packages/lib/site-packages" -r requirements.txt
 
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       - name: Deploy
         uses: Azure/functions-action@v1
         with:
           app-name: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
           package: .
-          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
           scm-do-build-during-deployment: false
           enable-oryx-build: false
+
+      - name: Azure logout
+        if: always()
+        run: az logout || true
